@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SBTalker for NVDA</title>
+</head>
+<body>
+<h1>SBTalker for NVDA</h1>
+<p>This add-on adds the <strong>SBTalker</strong> synthesizer to NVDA: First Byte's
+SmoothTalker 3.5, the text-to-speech engine that came with the Sound Blaster as
+SBTALKER.EXE and gave Dr. Sbaitso its voice. It runs on a re-implementation of the
+original engine that produces exactly the same sound. Nothing else needs to be
+installed. The add-on works with 32-bit NVDA (2023.1 to 2025.x) and 64-bit NVDA
+(2026.1 and later).</p>
+
+<p>To use it, open NVDA's Speech settings (NVDA+Control+V opens the voice
+settings), choose Change synthesizer, and select "SBTalker (SmoothTalker 3.5)".</p>
+
+<h2>Voice settings</h2>
+<ul>
+<li><strong>Rate</strong> and <strong>Pitch</strong>: the engine has ten steps of each.
+The sliders move in steps of 10, and 50 is the original default.</li>
+<li><strong>Volume</strong>: the loudness of the speech, from silent to the original level
+(100).</li>
+<li><strong>Engine volume</strong>: the original engine's own volume setting, 0 to 9.
+5 is normal. Lower steps are quieter but still audible; 6 to 9 make the voice louder
+by clipping it, as on a real Sound Blaster.</li>
+<li><strong>Treble tone</strong>: the engine's treble setting (off gives the original bass
+tone).</li>
+<li><strong>Allow embedded commands</strong>: when on, text can contain the engine's own
+commands, for example <code>&lt;&lt;P7 text&gt;&gt;</code> (pitch 7),
+<code>&lt;&lt;S3</code> (speed), <code>&lt;&lt;V8</code> (volume),
+<code>&lt;&lt;T</code> / <code>&lt;&lt;B</code> (treble / bass) and
+<code>&lt;&lt;~phonemes&gt;&gt;</code>. A command lasts until the next
+<code>&gt;&gt;</code>. Off by default, so text on screen cannot change the voice.</li>
+<li><strong>Resample audio to 22050 Hz</strong>: the engine speaks at 8475 Hz, the rate
+Creative's Sound Blaster driver played it at. If your sound device does not play that
+correctly, turn this on.</li>
+</ul>
+
+<h2>Notes</h2>
+<ul>
+<li>Say all, moving by word and line, and other indexed speech work. Indexes do not
+change what is said.</li>
+<li>Text that NVDA sends in pieces, such as an object's name and role ("Items View",
+"list"), is read as one phrase, without pauses between the pieces.</li>
+<li>In character mode (for example when moving by character), letters are spoken with
+the engine's own letter names.</li>
+<li>The engine reads ASCII text. Typographic quotes, dashes and a few common symbols
+are converted, and accents are dropped.</li>
+<li>The engine reads at most 255 characters at a time, as the original did. Longer
+text is passed to it in pieces, split between sentences or words.</li>
+<li>A few contrived inputs (for example a number hundreds of digits long) made the
+original engine crash. Such a piece is skipped and speech continues.</li>
+</ul>
+
+<p>The engine data was extracted from SBTALKER.EXE (&copy; 1983&ndash;1990 First Byte)
+and remains subject to the original copyright.</p>
+</body>
+</html>
