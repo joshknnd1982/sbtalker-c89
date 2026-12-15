@@ -4,8 +4,8 @@
  * Speaks fixed texts with fixed settings through the driver and prints, for each,
  * the number of samples and a checksum of them. Run on a PC and on ARM, the lines
  * must be the same. The same file serves three engines: compile with -DENGINE_IVX,
- * -DENGINE_KG or -DENGINE_SBT. It comes from infovox-230-reborn and keynote-gold-c89;
- * this copy, in sbtalker-c89, is the first with ENGINE_SBT.
+ * -DENGINE_KG or -DENGINE_SBT. The same file is in all three repositories; edit it
+ * in infovox-230-reborn.
  *
  *   arm_check [folder of the v2.2 language files] [folder of the v1.12 files]
  *   (Keynote Gold and SBTalker take no arguments)

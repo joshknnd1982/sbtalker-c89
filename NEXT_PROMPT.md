@@ -1,48 +1,58 @@
 # NEXT_PROMPT: SBTalker
 
-Written 2026-12-15. The prompt "audit the Android repositories, note the Android bugs
-already fixed in markdown, push the notes to every repository with an Android voice,
-move TTS Tester into its own repository, and note that the owner's OneDrive folder is
-never synced" is finished.
+Written 2026-12-15. The prompt "Are the bugs fixed in all four engines for Android? If
+not, fix them across all Android versions of the engines; audit, implement all fixes,
+commit, push and release new APK files; give them a higher build number; give direct
+download links" is finished.
 
 ## Where we are
 
-SBTalker 1.1.1 is still the latest full release; no engine code changed in this prompt:
-https://github.com/joshknnd1982/sbtalker-c89/releases/tag/v1.1.1
+SBTalker 1.1.2 (version code 3) is the latest full release:
+https://github.com/joshknnd1982/sbtalker-c89/releases/tag/v1.1.2
+Direct link to this version's APK:
+https://github.com/joshknnd1982/sbtalker-c89/releases/download/v1.1.2/sbtalker-1.1.2.apk
 Direct link that always gives the newest APK:
 https://github.com/joshknnd1982/sbtalker-c89/releases/latest/download/sbtalker.apk
 
 Working copy on this PC: `C:\Users\joshk\OneDrive\dev\sapivoice\sbtalker-c89`. The four
 engine repositories and tts-tester-android are all cloned in
-`C:\Users\joshk\OneDrive\dev\sapivoice`.
+`C:\Users\joshk\OneDrive\dev\sapivoice`. The same day Echo GPPC 1.0.2, Infovox 230
+Reborn 1.0.2, Keynote Gold 1.1.2 and SBTalker 1.1.2 were released together.
 
 ## What this prompt did
 
-- `ANDROID_FIXED_BUGS.md`: every Android bug already fixed in the four engines (Echo
-  GPPC, Infovox 230 Reborn, Keynote Gold, SBTalker), with symptom, cause, fix, where
-  and check: volume and silence, missing languages and voices, freezing and hanging,
-  lock screen and crashes, build and release, TTS Tester. Written from an audit of the
-  four repositories (commits, AUDIT, CHANGELOG, DECISIONS, NEXT_PROMPT, the Java code);
-  each named fix was checked to be in the code. The same file is in all four engine
-  repositories; the master copy is in infovox-230-reborn.
-- `ONEDRIVE_NOT_SYNCED.md`: the owner's folder `C:\Users\joshk\OneDrive\dev` is a
-  plain local folder, never synced; OneDrive is disabled on his computers. GitHub is
-  the only copy off the PC. The same file is in all five repositories.
-- `AGENTS.md` and `CLAUDE.md`: Claude Code now loads both notes by itself in this
-  repository; other agents are told to read them first.
-- TTS Tester moved from echogppc-android to its own repository, https://github.com/joshknnd1982/tts-tester-android,
-  with the history of its files, and was released there as 1.0.0 (the same APK file,
-  byte for byte, as in echogppc-android).
+- A second audit: every fix in `ANDROID_FIXED_BUGS.md` was checked in all four
+  engines. Measured on the PC: Echo, Infovox and Keynote already say a lone "a" as
+  the letter (like "day"); SBTalker cuts long text only at blanks; word marks have no
+  fixed limit outside Echo. Two gaps were found and fixed.
+- All four: a second stage of the watchdog (`ANDROID_FIXED_BUGS.md`, C10). If the
+  engine still has a request 5 seconds after the watchdog's stop, the watchdog thread
+  answers the request with an error and done, writes a WATCHDOG line, and ends the
+  app's process, so Android starts it again. The stop itself now runs on a thread of
+  its own. Desktop tests for it: with the second stage switched off, 9 checks fail.
+- DECISIONS.md has item 17. The NVDA add-on in the release is 1.0.0, uploaded again
+  under both names.
+- Infovox, Keynote and SBTalker: `android/jni/tts_jni.c` and `android/test/arm_check.c`
+  are the same again in all three (SBTalker's copy, with ENGINE_SBT, is now the
+  master in infovox-230-reborn); only comments changed for Infovox and Keynote.
+- Version and build number raised in `android/app.conf`: Echo 1.0.2 (4), Infovox
+  1.0.2 (3), Keynote 1.1.2 (4), SBTalker 1.1.2 (3).
+- `ANDROID_FIXED_BUGS.md` (the same in all four): the audit note, C10, the Echo part of
+  D2, E6 (raise the version code with every release), E7 (the shared native files).
+- CHANGELOG.md has the new version with "How to test" for each item.
 
 ## What was run, and what was not
 
-- Run: the shared Java files of Infovox, Keynote and SBTalker compared (the same, but
-  for line ends); the fixes of the audit of 2026-12-14 found in the code; in
-  tts-tester-android its build, its new `test/apk_check.sh` (also on the released
-  APK, and on a damaged copy, which it failed as it should), the release tool's
-  changelog check and release check, and both download links compared by SHA-256.
-- Not run: no engine code changed, so no engine APK was rebuilt and no ARM check or
-  desktop test of the engines was run. Nothing ran on a phone.
+- Run: the desktop test of the real Java with the engine (204 checks, 0 failed;
+  Infovox 376, Keynote 228, SBTalker 204, Echo 155 in all), the APK checks (same
+  signing key 6d85d2cd..., schemes 1 to 3, aligned, Android 5.0 and later, target 35,
+  ARM v8 and v7, no permissions, the version and version code above), and a list of
+  every Android call newer than Android 5.0 (javap against api-versions.xml: the same
+  calls as before, all behind version checks; Process.killProcess and myPid are API 1).
+- The APK's native libraries are byte for byte those of the last release in all four
+  apps: only Java code changed. `android/test/arm_check.sh` ran again and passed (all 16 sentences the same as on
+  the PC to the sample, in all four test programs).
+- Not run: nothing ran on a phone or in an Android emulator.
 
 ## Still open (from 2026-12-14)
 

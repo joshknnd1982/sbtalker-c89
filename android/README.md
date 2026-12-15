@@ -17,7 +17,7 @@ without a store.
 
 ## State
 
-The APK is built: `sbtalker-1.1.1.apk` in the 1.1.1 release on GitHub. The app is
+The APK is built: `sbtalker-1.1.2.apk` in the 1.1.2 release on GitHub. The app is
 tested on a desktop computer, and the engine code that is in the APK on emulated 64-bit
 and 32-bit ARM processors (see Test). **Nothing has run on a phone yet.**
 

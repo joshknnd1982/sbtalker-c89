@@ -13,6 +13,15 @@ Written 2026-12-15 from an audit of the four repositories: their commits, `AUDIT
 `CHANGELOG.md`, `DECISIONS.md`, `NEXT_PROMPT.md` and the Java code. Each fix named
 here was checked to be in the code on that day.
 
+Checked again the same day, fix by fix, in all four engines (Echo GPPC 1.0.2,
+Infovox 1.0.2, Keynote 1.1.2, SBTalker 1.1.2). Two gaps were found and fixed in those
+versions: the watchdog's stop could be ignored (C10), and Echo told Android its voices
+were usable when its native code could not load (D2). The rest held in every engine
+where it applies. Lone letters (B4) were measured: Echo, Infovox and Keynote already
+say a lone "a" as the letter, like "day", not as "uh". SBTalker cuts its 255-character
+pieces only at blanks, so never inside "3.14" (the Echo's cutting bug in B4). Word
+marks have no fixed limit in Infovox, Keynote and SBTalker (C9 is Echo's alone).
+
 ## How the code is shared
 
 - Infovox 230 Reborn, Keynote Gold and SBTalker use the same Java files
@@ -96,8 +105,8 @@ Keep both checks: a restart on every voice query makes speech late.
 `onIsValidVoiceName` and `onLoadVoice` find voices by name, `CheckVoiceData` answers
 Android's question which voices exist. Echo has three voices (Echo, Echo Textalker
 3.1.3, Echo Textalker 1.3); Infovox 72 (12 languages, the chosen speaker plus 5 named
-ones); Keynote 6. If the engine cannot load, `CheckVoiceData` must say the voice is
-unusable, not crash (D2).
+ones); Keynote 6; SBTalker 1. If the engine cannot load, `CheckVoiceData` must say the
+voice is unusable, not crash, and the service must offer no voice (D2).
 
 **B4. Text the engine could not read made it silent or wrong.**
 - SBTalker: one character above ASCII made the original silent for the whole phrase.
@@ -176,6 +185,29 @@ other Textalker version is asked for.
 **C9. Echo: 256 word marks were too few.** Android can send 4,000 characters. The
 Android version keeps 2,048 marks and reports every word to Android.
 
+**C10. An engine that ignored the watchdog's stop kept the phone silent for good.**
+Symptom: speech stops and never comes back until the phone or the app restarts.
+Cause: the watchdog (C2) only raised the engine's stop flag. Native code caught in a
+loop that never looks at that flag kept the request, so Android's one speaking thread
+stayed blocked and every later request waited behind it. The watchdog also called the
+stop on its own thread, and Echo's stop waits for a lock that the emulator's start
+holds, so a hang there blocked the watchdog itself. Fix (Echo 1.0.2, Infovox 1.0.2,
+Keynote 1.1.2, SBTalker 1.1.2): a second stage in `Watchdog.java`. The stop runs on a
+short-lived thread of its own. If the engine still has the request 5 seconds after
+the stop (`HUNG_MS`; again only time inside the engine counts), the watchdog thread
+answers the request with `error()` then `done()` (Android's own thread would call
+`done()` once `onSynthesizeText` returns, but that thread is blocked), writes
+`WATCHDOG: the engine still has the request` to the log, flushes the log, and ends the
+process (`Process.killProcess`, API 1). Android starts the service again for the next
+request. The speaking thread never touches a request the watchdog answered (the
+`speaking` and `answered` fields of `TtsService`). Check: the desktop test's
+watchdog checks (an engine that ignores the stop is ended once; one that obeys is
+not; time with Android does not count; a stop that blocks does not delay the end) and
+its hung-service test (a request held inside the engine is answered with an error and
+done, the app ends once, the next request speaks). With the second stage switched
+off, 9 of these checks fail. Never: let one request block the speaking thread for
+good, or run the stop on the watchdog's own thread.
+
 ## D. Start-up, lock screen and crashes
 
 **D1. No speech on the lock screen after a restart.**
@@ -188,7 +220,15 @@ the APK check looks for `directBootAware` in the manifest.
 
 **D2. If the engine could not load, the settings screen and the voice check crashed.**
 Fix: the screen says the engine did not load; Android is told the voice cannot be
-used.
+used. Echo up to 1.0.1 still told Android its voices were installed and usable when
+its native code (`libechogppc.so`) could not load, because its voice check and voice
+list never touch the native code; only each request then failed. Fix in Echo 1.0.2:
+`NativeEcho` catches the load error (`NativeEcho.loadError()`); then `CheckVoiceData`
+answers `CHECK_VOICE_DATA_FAIL`, the service offers no language and no voice and ends
+every request with start and error, the settings screen says "The engine did not load
+on this phone" with the debug log below it, and the log and the phone report say why.
+Check: Echo's desktop test "without native code ..." (a service whose native code did
+not load).
 
 **D3. On Android 15 the settings screen went under the status bar.**
 Fix: `android:windowOptOutEdgeToEdgeEnforcement` in `res/values-v35/styles.xml` (both
@@ -234,6 +274,19 @@ a phone.
 overrode the binary lines, so Git could change the Textalker files. In
 `echogppc-android` the `* text=auto eol=lf` line comes first and the binary lines
 after it. Keep that order.
+
+**E6. Every update needs a higher version code.** Android installs an APK over the
+installed app only when its `VERSION_CODE` (in `android/app.conf`) is higher, and
+testers know an update by its version. Raise `VERSION` and `VERSION_CODE` together
+for every release. 1.0.2 of Echo and Infovox, and 1.1.2 of Keynote and SBTalker, have
+version codes 4, 3, 4 and 3.
+
+**E7. The shared native files.** `android/jni/tts_jni.c` and `android/test/arm_check.c`
+serve Infovox, Keynote and SBTalker (`-DENGINE_IVX`, `-DENGINE_KG`, `-DENGINE_SBT`).
+SBTalker's copy was the first with `ENGINE_SBT`; since 2026-12-15 the three copies are
+the same again, edited in `infovox-230-reborn`. A change of comments only leaves the
+compiled libraries the same, byte for byte: compare the `lib/*.so` of a new APK with
+the last release's to know whether the native code changed.
 
 ## F. TTS Tester
 

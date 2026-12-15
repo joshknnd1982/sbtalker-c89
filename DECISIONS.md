@@ -64,3 +64,9 @@ as a full release. These are the choices made, and why.
     a reported error; a 10-second watchdog; direct boot for lock-screen speech; a safe
     screen when the engine cannot load; the Android 15 status-bar fix; a debug log on
     the phone (on by default, never the spoken words, never sent by itself).
+17. **A hung engine ends the app (1.1.2).** If the engine still has a request 5
+    seconds after the watchdog's stop, the request is answered with an error and the
+    app's process ends, so Android starts it again: one request that never comes back
+    would otherwise block every later one, and the phone would stay silent. The stop
+    runs on a thread of its own, so a stop that waits cannot delay this. The same in
+    all four Android voices (`ANDROID_FIXED_BUGS.md`, C10).

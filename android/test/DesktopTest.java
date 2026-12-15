@@ -407,8 +407,10 @@ public class DesktopTest {
 		public int done() {
 			if (stopped)
 				return TextToSpeech.ERROR;
-			if (!started || finished || failed)
-				faults.add("done before start, twice or after an error");
+			// done() after error() is allowed: Android's own thread calls it once
+			// onSynthesizeText returns (TextToSpeechService.SynthesisSpeechItem.playImpl)
+			if (!started || finished)
+				faults.add("done before start or twice");
 			finished = true;
 			return TextToSpeech.SUCCESS;
 		}
@@ -585,28 +587,158 @@ public class DesktopTest {
 	}
 
 	static void testWatchdog() throws Exception {
-		final int[] fired = {0};
+		final java.util.concurrent.atomic.AtomicInteger fired = new java.util.concurrent.atomic.AtomicInteger();
 		Watchdog w = new Watchdog(100, new Runnable() {
 			@Override
 			public void run() {
-				fired[0]++;
+				fired.incrementAndGet();
 			}
 		});
 		w.begin();
 		Thread.sleep(400);
-		check(w.end() && fired[0] == 1, "an engine stuck without sound is stopped once: " + fired[0]);
+		check(w.end() && fired.get() == 1, "an engine stuck without sound is stopped once: " + fired.get());
 		w.begin();
 		for (int i = 0; i < 8; i++) {
 			Thread.sleep(40);
 			w.out();
 			w.in();
 		}
-		check(!w.end() && fired[0] == 1, "an engine that keeps giving sound is left alone");
+		check(!w.end() && fired.get() == 1, "an engine that keeps giving sound is left alone");
 		w.begin();
 		w.out(); // Android holds the sound, as when it waits for the sound before to play
 		Thread.sleep(400);
-		check(!w.end() && fired[0] == 1, "time while Android holds the sound does not count");
+		check(!w.end() && fired.get() == 1, "time while Android holds the sound does not count");
 		w.close();
+
+		// the second stage: an engine that does not obey the stop
+		final java.util.concurrent.atomic.AtomicInteger stuck = new java.util.concurrent.atomic.AtomicInteger(),
+			gone = new java.util.concurrent.atomic.AtomicInteger();
+		Watchdog w2 = new Watchdog(100, new Runnable() {
+			@Override
+			public void run() {
+				stuck.incrementAndGet();
+			}
+		}, 150, new Runnable() {
+			@Override
+			public void run() {
+				gone.incrementAndGet();
+			}
+		});
+		long t0 = System.nanoTime();
+		w2.begin();
+		waitFor(gone, 1, 3000);
+		long ms = (System.nanoTime() - t0) / 1000000;
+		Thread.sleep(300);
+		check(stuck.get() == 1 && gone.get() == 1 && ms >= 250, "an engine that does not obey the stop is ended once, after the stop and the grace time: "
+			+ stuck.get() + " stops, " + gone.get() + " ends, after " + ms + " ms");
+		w2.end();
+		w2.begin();
+		waitFor(stuck, 2, 3000);
+		boolean obeyed = w2.end(); // the engine gave the request back soon after the stop
+		Thread.sleep(400);
+		check(obeyed && stuck.get() == 2 && gone.get() == 1, "an engine that obeys the stop is not ended");
+		w2.begin();
+		waitFor(stuck, 3, 3000);
+		w2.out(); // after the stop the engine's sound is with Android, which holds it
+		Thread.sleep(400);
+		check(w2.end() && stuck.get() == 3 && gone.get() == 1, "time while Android holds the sound after the stop does not count");
+		w2.close();
+
+		// a stop that waits for ever (for a lock the hung engine holds) does not keep the second stage from coming
+		final java.util.concurrent.CountDownLatch never = new java.util.concurrent.CountDownLatch(1);
+		final java.util.concurrent.atomic.AtomicInteger ended = new java.util.concurrent.atomic.AtomicInteger();
+		Watchdog w3 = new Watchdog(100, new Runnable() {
+			@Override
+			public void run() {
+				try {
+					never.await(10, java.util.concurrent.TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+		}, 150, new Runnable() {
+			@Override
+			public void run() {
+				ended.incrementAndGet();
+			}
+		});
+		w3.begin();
+		waitFor(ended, 1, 3000);
+		check(ended.get() == 1, "a stop that blocks does not keep the watchdog from ending a hung engine");
+		never.countDown();
+		w3.end();
+		w3.close();
+	}
+
+	/** Wait until counter reaches value, at most ms milliseconds. */
+	static void waitFor(java.util.concurrent.atomic.AtomicInteger counter, int value, long ms) throws InterruptedException {
+		long end = System.currentTimeMillis() + ms;
+		while (counter.get() < value && System.currentTimeMillis() < end)
+			Thread.sleep(10);
+	}
+
+	/** A service whose watchdog is quick, and which only counts the ends of its process. */
+	static class QuickService extends Service {
+		final java.util.concurrent.CountDownLatch ended = new java.util.concurrent.CountDownLatch(1);
+		volatile int ends;
+
+		@Override
+		protected long stuckMs() {
+			return 300;
+		}
+
+		@Override
+		protected long hungMs() {
+			return 300;
+		}
+
+		@Override
+		protected void endProcess() {
+			ends++;
+			ended.countDown();
+		}
+	}
+
+	/** An engine that does not obey the watchdog's stop: the request is answered and the app ends. */
+	static void testHung(File logs) throws Exception {
+		int sdk = Build.VERSION.SDK_INT;
+		Build.VERSION.SDK_INT = 35; // word places are reported, so the request can be held inside the engine
+		final QuickService service = new QuickService();
+		service.onCreate();
+		// The request is held inside the engine's report of a word: time inside the engine,
+		// as in native code caught in a loop that never looks at its stop flag.
+		final java.util.concurrent.CountDownLatch release = service.ended;
+		Callback held = new Callback() {
+			boolean once;
+
+			@Override
+			public void rangeStart(int markerInFrames, int start, int end) {
+				if (once)
+					return;
+				once = true;
+				try {
+					release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+		};
+		long t0 = System.nanoTime();
+		service.synthesize(request(LONG + LONG, "", "eng", "USA", ""), held);
+		long ms = (System.nanoTime() - t0) / 1000000;
+		check(service.ends == 1, "an engine that does not obey the watchdog's stop ends the app once: " + service.ends);
+		check(held.started && held.failed && held.finished && held.errorCode == TextToSpeech.ERROR_SYNTHESIS && held.faults.isEmpty(),
+			"the hung request is answered with an error, then done: " + held.faults);
+		check(ms >= 600 && ms < 5000, "the hung request is answered after the stop and the grace time: " + ms + " ms");
+		Callback next = run(service, request("Hello.", "", "eng", "USA", ""), 8192);
+		check(next.finished && !next.failed && next.audio.size() > 0 && next.faults.isEmpty() && service.ends == 1,
+			"a request after it is spoken as usual (on a phone, by the new process)");
+		DebugLog.flush(3000);
+		String log = readFile(new File(logs, DebugLog.FILE));
+		check(log.contains("WATCHDOG: the engine still has the request") && log.contains("ERROR: hung, answered by the watchdog"),
+			"the log says that the engine hung and the app ended");
+		service.onDestroy();
+		Build.VERSION.SDK_INT = sdk;
 	}
 
 	static String readFile(File f) throws Exception {
@@ -678,6 +810,8 @@ public class DesktopTest {
 		testLoudness();
 		System.out.println("testWatchdog");
 		testWatchdog();
+		System.out.println("testHung");
+		testHung(logs);
 		System.out.println("testService");
 		testService();
 		System.out.println("testDebugLog");

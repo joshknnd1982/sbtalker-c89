@@ -4,10 +4,9 @@
  * The same file serves three engines: compile with -DENGINE_IVX (driver/ivxdrv.h,
  * Infovox 230 Reborn), -DENGINE_KG (driver/kgdrv.h, Keynote Gold) or -DENGINE_SBT
  * (driver/sbtdrv.h, SBTalker). It implements the native methods of
- * io.github.joshknnd1982.tts.NativeEngine. The file is shared by the repositories
- * infovox-230-reborn, keynote-gold-c89 and sbtalker-c89; this copy, from
- * sbtalker-c89, is the first with ENGINE_SBT (copy it to the other two when they
- * are next worked on).
+ * io.github.joshknnd1982.tts.NativeEngine. The same file is in the repositories
+ * infovox-230-reborn, keynote-gold-c89 and sbtalker-c89; edit it in
+ * infovox-230-reborn.
  *
  * A handle is one engine. Audio and marks reach Java through the Sink object given
  * to the call that makes the engine speak (text, mark, silence, end); they arrive on
