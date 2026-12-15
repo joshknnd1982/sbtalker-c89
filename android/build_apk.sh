@@ -83,6 +83,9 @@ for abi in $ABIS; do
     "$TC/clang" $flags -std=c99 -Wall -Wextra -D"$ENGINE_DEFINE" -Idriver -c android/jni/tts_jni.c -o "$obj/tts_jni.o"
     "$TC/clang" --target=$target -shared -Wl,-soname,libttsengine.so -Wl,--gc-sections -Wl,--no-undefined \
         -Wl,-z,max-page-size=16384 -o "$OUT/apk/lib/$abi/libttsengine.so" "$obj"/*.o -lm
+    # the library with its names, to turn a crash trace from a phone into places in the code
+    mkdir -p "$OUT/symbols/$abi"
+    cp "$OUT/apk/lib/$abi/libttsengine.so" "$OUT/symbols/$abi/"
     "$TC/llvm-strip" --strip-unneeded "$OUT/apk/lib/$abi/libttsengine.so"
     echo "[$abi] $(wc -c <"$OUT/apk/lib/$abi/libttsengine.so") bytes"
 done
@@ -102,6 +105,12 @@ sed -e "s/@PACKAGE@/$PACKAGE/" -e "s/@VERSION_CODE@/$VERSION_CODE/" -e "s/@VERSI
     -e "s/@MIN_SDK@/$MIN_SDK/" -e "s/@TARGET_SDK@/$TARGET_SDK/" android/AndroidManifest.xml >"$OUT/gen/AndroidManifest.xml"
 sed -e "s/@APP_NAME@/$APP_NAME/" android/res/values/strings.xml >"$OUT/gen/res/values/strings.xml"
 cp android/res/xml/tts_engine.xml "$OUT/gen/res/xml/"
+for dir in android/res/values*; do
+    if [ -f "$dir/styles.xml" ]; then
+        mkdir -p "$OUT/gen/res/$(basename "$dir")"
+        cp "$dir/styles.xml" "$OUT/gen/res/$(basename "$dir")/"
+    fi
+done
 "$BUILD_TOOLS/aapt2" compile --dir "$OUT/gen/res" -o "$OUT/res.zip"
 "$BUILD_TOOLS/aapt2" link -o "$OUT/unsigned.apk" -I "$PLATFORM/android.jar" --manifest "$OUT/gen/AndroidManifest.xml" \
     --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" $assets "$OUT/res.zip"

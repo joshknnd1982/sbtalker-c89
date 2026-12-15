@@ -12,11 +12,17 @@
         android:label="@string/app_name"
         android:allowBackup="true"
         android:extractNativeLibs="true"
+        android:theme="@style/AppTheme"
         android:hasCode="true">
 
+        <!-- directBootAware: the service may run before the phone is unlocked for the
+             first time after a restart, so that a screen reader can speak with it on
+             the lock screen. It reads only the app's own files and its settings, which
+             are kept in device-protected storage for that reason (PhoneInfo.storage). -->
         <service
             android:name="io.github.joshknnd1982.tts.TtsService"
             android:label="@string/app_name"
+            android:directBootAware="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />

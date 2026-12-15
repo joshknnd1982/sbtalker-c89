@@ -40,7 +40,7 @@ echo "native layer"
 echo "java"
 "$JAVA_HOME/bin/javac" -nowarn --release 8 -encoding UTF-8 -d "$OUT/classes" \
     $(find android/test/fakeandroid -name '*.java') \
-    $SRC/NativeEngine.java $SRC/Engine.java $SRC/EngineImpl.java $SRC/TtsService.java android/test/DesktopTest.java
+    $SRC/NativeEngine.java $SRC/Engine.java $SRC/EngineImpl.java $SRC/TtsService.java $SRC/DebugLog.java $SRC/Watchdog.java android/test/DesktopTest.java
 
 if [ -n "$ANDROID_JAR" ]; then
     echo "the whole app against Android's own classes"

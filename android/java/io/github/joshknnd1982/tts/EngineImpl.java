@@ -38,11 +38,15 @@ public final class EngineImpl extends Engine {
 			+ "up to six times faster, or four times slower, with the pitch kept.");
 	public static final Setting PITCH_SETTING = Setting.choice("pitch", "Pitch", "5", STEPS, stepLabels("lowest", "highest"),
 		"SmoothTalker's own ten pitches. Android's pitch setting moves the voice up or down from this one.");
-	public static final Setting VOLUME = Setting.number("volume", "Volume", 100, 0, 100,
-		"Loudness of the speech. 100 is full.");
-	public static final Setting ENGINE_VOLUME_SETTING = Setting.choice("enginevolume", "Engine volume", "5", STEPS,
-		stepLabels("quietest", "loudest, distorted"),
-		"The engine's own volume step, as in the original: 5 is normal, 6 to 9 are louder and distort.");
+	public static final Setting VOLUME = Setting.number("volume", "Volume", 100, 50, 100,
+		"Loudness of the speech. 100 is full. It cannot be set below 50, so that a screen reader is never left silent; "
+			+ "make speech quieter with the phone's own volume keys.");
+	/** The engine's volume steps that are offered: 0 to 2 are too quiet for a phone's speaker. */
+	private static final String[] VOLUME_STEPS = {"3", "4", "5", "6", "7", "8", "9"};
+	public static final Setting ENGINE_VOLUME_SETTING = Setting.choice("enginevolume", "Engine volume", "5", VOLUME_STEPS,
+		new String[] {"3, the quietest", "4", "5, the engine's normal", "6", "7", "8", "9, loudest, distorted"},
+		"The engine's own volume step, as in the original: 5 is normal, 6 to 9 are louder and distort. "
+			+ "The original's steps 0 to 2 are left out: they are too quiet to hear well on a phone.");
 	public static final Setting TREBLE = Setting.toggle("treble", "Treble tone", false,
 		"SmoothTalker's treble tone: a brighter, thinner voice.");
 	public static final Setting LETTERS = Setting.toggle("letters", "Say a lone letter by its name", true,
@@ -99,7 +103,10 @@ public final class EngineImpl extends Engine {
 	@Override
 	public void prepare(VoiceInfo voice, Prefs prefs) {
 		synchronized (lock) {
-			open();
+			long h = open();
+			// the volume is the user's (full by default) from the moment the engine is made
+			if (h != 0)
+				NativeEngine.setVolume(h, number(prefs, VOLUME));
 		}
 	}
 

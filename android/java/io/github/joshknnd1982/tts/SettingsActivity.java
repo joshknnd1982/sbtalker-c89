@@ -3,6 +3,7 @@ package io.github.joshknnd1982.tts;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.preference.CheckBoxPreference;
 import android.preference.EditTextPreference;
@@ -17,6 +18,9 @@ import android.text.InputType;
 import android.widget.Toast;
 
 import java.io.ByteArrayOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -24,12 +28,21 @@ import java.nio.charset.StandardCharsets;
 /**
  * The settings of the engine: a plain list that a screen reader reads top to bottom.
  * Numbers are typed, choices are picked from a list. Built from Engine.settings(),
- * so both engines share this screen. The old preference classes of Android are used
+ * so the engines share this screen. The old preference classes of Android are used
  * on purpose: they need no extra library and work from Android 5 on.
+ *
+ * The settings are kept where the service can read them before the phone's first
+ * unlock after a restart (Android 7 and later), and the screen has the debug log:
+ * on or off, send it, save it to a file, clear it.
+ *
+ * The same file is in the Keynote Gold and SBTalker repositories; edit it in
+ * infovox-230-reborn.
  */
 @SuppressWarnings("deprecation")
 public class SettingsActivity extends PreferenceActivity {
-	private static final int IMPORT = 1, EXPORT = 2;
+	private static final int IMPORT = 1, EXPORT = 2, SAVE_LOG = 3;
+	/** What fits in a message to an e-mail or chat app (Android refuses much bigger ones). */
+	private static final int SEND_CHARS = 180000;
 	private static final String DICTIONARY = "dictionary";
 
 	private Engine engine;
@@ -39,9 +52,35 @@ public class SettingsActivity extends PreferenceActivity {
 	@Override
 	protected void onCreate(Bundle state) {
 		super.onCreate(state);
-		engine = TtsService.engine(this);
+		TtsService.openLog(this);
+		// moves the settings of an older version, then keeps them where the service reads them
+		TtsService.storage(this);
+		if (Build.VERSION.SDK_INT >= 24)
+			getPreferenceManager().setStorageDeviceProtected();
+		try {
+			engine = TtsService.engine(this);
+		} catch (Throwable t) {
+			engine = null;
+		}
+		if (engine == null) {
+			setTitle("Speech engine");
+			buildBroken();
+			return;
+		}
 		setTitle(engine.name());
 		build();
+	}
+
+	/** When the engine did not load: say so, and keep the debug log within reach. */
+	private void buildBroken() {
+		PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(this);
+		setPreferenceScreen(screen);
+		Preference what = new Preference(this);
+		what.setTitle("The engine did not load on this phone");
+		what.setSummary("Please send the debug log to the maker, with the phone's name and Android version.");
+		what.setSelectable(false);
+		screen.addPreference(what);
+		addLog(screen);
 	}
 
 	@Override
@@ -56,7 +95,7 @@ public class SettingsActivity extends PreferenceActivity {
 	}
 
 	private SharedPreferences stored() {
-		return PreferenceManager.getDefaultSharedPreferences(this);
+		return PreferenceManager.getDefaultSharedPreferences(TtsService.storage(this));
 	}
 
 	private void build() {
@@ -125,6 +164,7 @@ public class SettingsActivity extends PreferenceActivity {
 					say("The settings are reset.");
 				}
 			}));
+		addLog(screen);
 		String version = "";
 		try {
 			version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -136,6 +176,84 @@ public class SettingsActivity extends PreferenceActivity {
 		about.setSummary("Version " + version + ". " + engine.voices().size() + " voices. Free software; the source is on GitHub, joshknnd1982.");
 		about.setSelectable(false);
 		more.addPreference(about);
+	}
+
+	/** The debug log's own part of the screen. */
+	private void addLog(PreferenceScreen screen) {
+		PreferenceCategory log = new PreferenceCategory(this);
+		log.setTitle("Debug log");
+		screen.addPreference(log);
+		CheckBoxPreference keep = new CheckBoxPreference(this);
+		keep.setKey(TtsService.DEBUG_LOG_KEY);
+		keep.setTitle("Keep a debug log");
+		keep.setSummary("Writes down what the engine does, without the words it speaks, so that a fault can be found. "
+			+ "The log stays on this phone unless you send it.");
+		keep.setDefaultValue(Boolean.TRUE);
+		keep.setPersistent(true);
+		keep.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+			@Override
+			public boolean onPreferenceChange(Preference preference, Object value) {
+				DebugLog.setEnabled(Boolean.TRUE.equals(value));
+				return true;
+			}
+		});
+		log.addPreference(keep);
+		log.addPreference(action("Send the debug log", "Shares the log, with a report of this phone, to an e-mail or chat app you choose.",
+			new Runnable() {
+				@Override
+				public void run() {
+					sendLog();
+				}
+			}));
+		log.addPreference(action("Save the debug log to a file", "Writes the whole log, with a report of this phone, to a text file you choose.",
+			new Runnable() {
+				@Override
+				public void run() {
+					pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
+						.putExtra(Intent.EXTRA_TITLE, logName() + ".txt"), SAVE_LOG);
+				}
+			}));
+		log.addPreference(action("Clear the debug log", "Deletes what the log holds so far.", new Runnable() {
+			@Override
+			public void run() {
+				DebugLog.clear();
+				say("The debug log is cleared.");
+			}
+		}));
+	}
+
+	private String logName() {
+		String name = engine == null ? getPackageName() : engine.name().toLowerCase(Locale.US).replace(' ', '-');
+		return name + "-debug-log-" + new SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(new Date());
+	}
+
+	/** The report of the phone as it is now, then the log. */
+	private String logText(int maxChars) {
+		StringBuilder out = new StringBuilder();
+		TtsService.Phone phone = TtsService.phone();
+		if (phone != null) {
+			try {
+				out.append(phone.report(this, engine)).append("\n\n");
+			} catch (Throwable t) {
+				out.append("report failed: ").append(t).append("\n\n");
+			}
+		}
+		if (!DebugLog.trouble().isEmpty())
+			out.append("The log could not always be written: ").append(DebugLog.trouble()).append("\n\n");
+		out.append(DebugLog.read(maxChars - out.length()));
+		return out.toString();
+	}
+
+	private void sendLog() {
+		DebugLog.log("the user sends the debug log");
+		Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+			.putExtra(Intent.EXTRA_SUBJECT, (engine == null ? "Speech engine" : engine.name()) + " debug log")
+			.putExtra(Intent.EXTRA_TEXT, logText(SEND_CHARS));
+		try {
+			startActivity(Intent.createChooser(send, "Send the debug log"));
+		} catch (RuntimeException e) {
+			say("No app on this phone can send it. Save it to a file instead.");
+		}
 	}
 
 	private Preference action(String title, String summary, final Runnable run) {
@@ -235,6 +353,7 @@ public class SettingsActivity extends PreferenceActivity {
 					}
 				}
 				preference.setSummary(summary(s, text));
+				DebugLog.log("setting " + s.key + " = " + (s.type == Engine.Setting.TEXT ? summary(s, text).split("\\.")[0] : text));
 				return true;
 			}
 		});
@@ -293,6 +412,15 @@ public class SettingsActivity extends PreferenceActivity {
 				stored().edit().putString(DICTIONARY, text).commit();
 				build();
 				say("The dictionary was read from the file.");
+			} else if (request == SAVE_LOG) {
+				DebugLog.log("the user saves the debug log to a file");
+				OutputStream out = getContentResolver().openOutputStream(uri);
+				try {
+					out.write(logText(4 * DebugLog.MAX_BYTES).getBytes(StandardCharsets.UTF_8));
+				} finally {
+					out.close();
+				}
+				say("The debug log was saved.");
 			} else if (request == EXPORT) {
 				OutputStream out = getContentResolver().openOutputStream(uri);
 				try {

@@ -10,14 +10,20 @@ public class GetSampleText extends Activity {
 	@Override
 	protected void onCreate(Bundle state) {
 		super.onCreate(state);
-		Engine engine = TtsService.engine(this);
-		Intent asked = getIntent();
-		Engine.VoiceInfo v = Engine.find(engine.voices(), asked.getStringExtra("language"), asked.getStringExtra("country"),
-			asked.getStringExtra("variant"));
-		if (v == null)
-			v = TtsService.defaultVoice(engine);
+		String sample = "This is a test of the speech engine.";
+		try {
+			Engine engine = TtsService.engine(this);
+			Intent asked = getIntent();
+			Engine.VoiceInfo v = Engine.find(engine.voices(), asked.getStringExtra("language"), asked.getStringExtra("country"),
+				asked.getStringExtra("variant"));
+			if (v == null)
+				v = TtsService.defaultVoice(engine);
+			sample = engine.sampleText(v);
+		} catch (Throwable t) {
+			// the engine did not load: the plain sentence above
+		}
 		Intent result = new Intent();
-		result.putExtra(TextToSpeech.Engine.EXTRA_SAMPLE_TEXT, engine.sampleText(v));
+		result.putExtra(TextToSpeech.Engine.EXTRA_SAMPLE_TEXT, sample);
 		setResult(TextToSpeech.LANG_AVAILABLE, result);
 		finish();
 	}

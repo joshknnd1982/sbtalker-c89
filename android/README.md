@@ -17,7 +17,7 @@ without a store.
 
 ## State
 
-The APK is built: `sbtalker-1.1.0.apk` in the 1.1.0 release on GitHub. The app is
+The APK is built: `sbtalker-1.1.1.apk` in the 1.1.1 release on GitHub. The app is
 tested on a desktop computer, and the engine code that is in the APK on emulated 64-bit
 and 32-bit ARM processors (see Test). **Nothing has run on a phone yet.**
 
@@ -126,6 +126,40 @@ sounds on a phone's speaker and how fast a phone is. The native layer
 - The voice reports very low latency to Android and needs nothing loaded: the engine's
   tables are in the program.
 
+## Never silent
+
+A screen reader that uses this engine must never be left without a voice:
+
+- The volume cannot be set below 50 (the default is 100, full); quieter speech is for
+  the phone's own volume keys. The engine gets its volume when it loads.
+- A request in a language the engine does not have is spoken with the voice in use.
+- Every request ends with sound or with an error the asking app is told about, so a
+  screen reader can change to another voice. A fault in the app's code is caught and
+  written to the debug log; it does not end the app.
+- A request that gives no sound for 10 seconds is stopped (a watchdog).
+- The service can start before the phone is unlocked after a restart (Android 7 and
+  later): its settings are in the storage that is readable then, so the lock screen
+  has speech.
+
+## Debug log
+
+The app keeps a log of what the engine does, so that a fault on a phone nobody here
+can touch can still be found. It is on from the start. It holds the phone's make,
+model, Android version and processor, the volume of each sound stream, which engine is
+the phone's voice and which screen reader is on, the settings, why the app last ended
+(Android 11 and later), a silent self-test of the engine at start (how loud a test
+word came out), and one line for each request: how many characters, which app asked,
+language, voice, rate, pitch, time to the first sound, length of the sound, and how it
+ended. It never holds the words that were spoken, and no password, key or account. It
+is two files of at most 256 KB each in the app's own storage (`files/debug` in the
+storage that is readable before the first unlock), and it never leaves the phone by
+itself. The same lines go to logcat under the tag `SpeechEngine`.
+
+At the end of the app's screen, under "Debug log": "Keep a debug log" (on or off),
+"Send the debug log" (to an e-mail or chat app, with a report of the phone), "Save the
+debug log to a file", "Clear the debug log". Code: `DebugLog.java` (the log),
+`PhoneInfo.java` (the report), `Watchdog.java`.
+
 ## Test steps for a phone
 
 For the person who tries the APK:
@@ -146,3 +180,7 @@ Please report: the phone's make and model, the Android version, whether it insta
 whether the test sentence spoke, whether TalkBack spoke with it, whether speech
 starts and stops at once or lags, whether the sound is clean or crackles, any crash or
 silence.
+
+If speech stops, or the engine is silent, too quiet or wrong: open the app, go to
+"Debug log" at the end, choose "Send the debug log", and send it to Josh with the
+report. It holds no words that were spoken.

@@ -12,16 +12,23 @@ public class CheckVoiceData extends Activity {
 	@Override
 	protected void onCreate(Bundle state) {
 		super.onCreate(state);
+		TtsService.openLog(this);
 		ArrayList<String> available = new ArrayList<String>();
-		for (Engine.VoiceInfo v : TtsService.engine(this).voices()) {
-			String code = v.iso3Language + "-" + v.iso3Country + (v.variant.isEmpty() ? "" : "-" + v.variant);
-			if (!available.contains(code))
-				available.add(code);
+		boolean ok = true;
+		try {
+			for (Engine.VoiceInfo v : TtsService.engine(this).voices()) {
+				String code = v.iso3Language + "-" + v.iso3Country + (v.variant.isEmpty() ? "" : "-" + v.variant);
+				if (!available.contains(code))
+					available.add(code);
+			}
+		} catch (Throwable t) {
+			ok = false;
 		}
+		DebugLog.log("Android asked which voices are installed: " + (ok ? available.size() + " languages" : "none, the engine did not load"));
 		Intent result = new Intent();
 		result.putStringArrayListExtra(TextToSpeech.Engine.EXTRA_AVAILABLE_VOICES, available);
 		result.putStringArrayListExtra(TextToSpeech.Engine.EXTRA_UNAVAILABLE_VOICES, new ArrayList<String>());
-		setResult(TextToSpeech.Engine.CHECK_VOICE_DATA_PASS, result);
+		setResult(ok ? TextToSpeech.Engine.CHECK_VOICE_DATA_PASS : TextToSpeech.Engine.CHECK_VOICE_DATA_FAIL, result);
 		finish();
 	}
 }

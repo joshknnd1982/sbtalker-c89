@@ -54,3 +54,13 @@ as a full release. These are the choices made, and why.
     Infovox 230 Reborn), which is not in the repository.
 14. **`.github/README.md` and `sbtalk.wav` are removed.** The first hid the full README
     on GitHub's front page; the second was an empty WAV file left over from a test.
+15. **Volume floors (1.1.1).** A friend lost all speech with a screen reader after
+    installing the engines. The Volume setting now goes from 50 to 100 (it went to 0,
+    which is silent), and Engine volume offers the steps 3 to 9 (0 to 2 are up to 15 dB
+    below the normal step, hard to hear on a phone). A lower stored value is held at
+    50, a stored step 0 to 2 counts as 5. The volume is set when the engine loads.
+16. **The shared Android code got the same fixes as Infovox and Keynote (1.1.1):** a
+    language the engine lacks is spoken, not refused; every request ends with sound or
+    a reported error; a 10-second watchdog; direct boot for lock-screen speech; a safe
+    screen when the engine cannot load; the Android 15 status-bar fix; a debug log on
+    the phone (on by default, never the spoken words, never sent by itself).
