@@ -66,12 +66,13 @@ All on this PC (Windows, Git Bash, JDK 17, Zig as the C compiler):
   words, rotation at 256 KB, read, clear), an unknown language spoken.
 - Echo `sh build_all.sh`: everything passed (pc_compare 606 cases, desktop test,
   apk_check, ARM check 184 lines in all four programs).
-- ARM check of Infovox: 120 test sentences the same as on the PC, to the sample, in
-  all four programs. Keynote: 66 sentences the same on 64-bit ARM from the sources;
-  its other three runs were still going when this was written (each takes about 20
-  minutes). SBTalker's run had not started yet. For all four engines the native
-  libraries and data files in the new APK are byte for byte those of the last
-  release, which passed the full ARM check then: only Java code changed.
+- ARM check, all four programs each (64-bit and 32-bit ARM, from the sources and
+  from the APK's object files), every test sentence the same as on the PC, to the
+  sample: Infovox 120 sentences, Keynote 66, SBTalker 16 (Echo's is above). The
+  Keynote and SBTalker runs ended after the releases were published (Keynote takes
+  about 20 minutes per run). For all four engines the native libraries and data
+  files in the new APK are byte for byte those of the last release: only Java code
+  changed.
 - Android API check: every call of an Android class, method or field newer than
   Android 5.0 (API 21) in the compiled code of each app was listed against the SDK's
   api-versions.xml; each one is behind a check of the Android version (API 23, 24,
