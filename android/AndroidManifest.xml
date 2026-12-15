@@ -41,9 +41,13 @@
             </intent-filter>
         </activity>
 
+        <!-- The two answers for Android's speech settings are direct-boot aware too: they
+             read only the app's own files, and a screen reader or the system may ask
+             which voices exist before the phone is unlocked after a restart. -->
         <activity
             android:name="io.github.joshknnd1982.tts.CheckVoiceData"
             android:theme="@android:style/Theme.NoDisplay"
+            android:directBootAware="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
@@ -54,6 +58,7 @@
         <activity
             android:name="io.github.joshknnd1982.tts.GetSampleText"
             android:theme="@android:style/Theme.NoDisplay"
+            android:directBootAware="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" />

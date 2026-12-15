@@ -787,10 +787,16 @@ public class DesktopTest {
 		long begun = System.currentTimeMillis();
 		File logs = new File(System.getProperty("java.io.tmpdir"), "tts-desktop-test-log-" + System.nanoTime());
 		DebugLog.open(logs);
+		// name=folder: an asset folder from disk; apk=file: every asset from that APK, by
+		// its exact name, as a phone reads it (run_desktop.sh with APK set)
 		for (String arg : args) {
 			String[] pair = arg.split("=", 2);
-			AssetManager.folders.put(pair[0], new File(pair[1]));
+			if (pair[0].equals("apk"))
+				AssetManager.useApk(new File(pair[1]));
+			else
+				AssetManager.folders.put(pair[0], new File(pair[1]));
 		}
+		System.out.println(AssetManager.fromApk() ? "the app's files: from the APK, by the names a phone uses" : "the app's files: from folders");
 		app = new Service();
 		engine = TtsService.engine(app);
 		rate = engine.sampleRate();

@@ -91,13 +91,18 @@ for abi in $ABIS; do
 done
 
 # ---- the files packed with the app ----------------------------------------------------------
+# They are added with jar below, not with aapt2's -A: on Windows aapt2 names a file in a
+# subfolder "assets/ivx22\amrules.ivx", with a backslash. Android looks for
+# "assets/ivx22/amrules.ivx", finds nothing, and the engine has no language: Infovox
+# 1.0.0 to 1.0.2 were silent on every phone for this reason. jar always writes "/".
+rm -rf "$OUT/assets"
 assets=
 for pair in $ASSETS; do
     from=${pair%%:*}
     to=${pair##*:}
     mkdir -p "$OUT/assets/$to"
     cp "$from"/*.ivx "$OUT/assets/$to/"
-    assets="-A $OUT/assets"
+    assets="-C $OUT assets"
 done
 
 # ---- manifest and resources -----------------------------------------------------------------
@@ -113,7 +118,7 @@ for dir in android/res/values*; do
 done
 "$BUILD_TOOLS/aapt2" compile --dir "$OUT/gen/res" -o "$OUT/res.zip"
 "$BUILD_TOOLS/aapt2" link -o "$OUT/unsigned.apk" -I "$PLATFORM/android.jar" --manifest "$OUT/gen/AndroidManifest.xml" \
-    --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" $assets "$OUT/res.zip"
+    --min-sdk-version "$MIN_SDK" --target-sdk-version "$TARGET_SDK" "$OUT/res.zip"
 
 # ---- Java ------------------------------------------------------------------------------------
 "$JAVA_HOME/bin/javac" -nowarn --release 8 -encoding UTF-8 -proc:none -classpath "$PLATFORM/android.jar" -d "$OUT/classes" $SRC/*.java
@@ -122,7 +127,7 @@ done
 
 # ---- put together, align, sign ---------------------------------------------------------------
 # jar keeps what is in the APK as it is (resources.arsc must stay uncompressed)
-"$JAVA_HOME/bin/jar" uf "$OUT/unsigned.apk" -C "$OUT/apk" classes.dex -C "$OUT/apk" lib
+"$JAVA_HOME/bin/jar" uf "$OUT/unsigned.apk" -C "$OUT/apk" classes.dex -C "$OUT/apk" lib $assets
 "$BUILD_TOOLS/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 if [ ! -f "$KEYSTORE" ]; then
     mkdir -p "$(dirname "$KEYSTORE")"
@@ -133,5 +138,29 @@ apk=$OUT/$APK_NAME-$VERSION.apk
 "$JAVA_HOME/bin/java" -jar "$BUILD_TOOLS/lib/apksigner.jar" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
     --ks-pass "pass:$KEYSTORE_PASS" --key-pass "pass:$KEYSTORE_PASS" --min-sdk-version "$MIN_SDK" --out "$apk" "$OUT/aligned.apk"
 "$JAVA_HOME/bin/java" -jar "$BUILD_TOOLS/lib/apksigner.jar" verify --min-sdk-version "$MIN_SDK" "$apk"
+
+# ---- the names in the APK, as Android reads them ---------------------------------------------
+# Android finds a file in an APK only by its exact name, "/" between folders and the case
+# as written. Windows does not care about either, so a test on Windows cannot see a wrong
+# name: check the names themselves. (jar tf prints them as they are stored.)
+"$JAVA_HOME/bin/jar" tf "$apk" | tr -d '\r' >"$OUT/names.txt"
+if grep -q '\\' "$OUT/names.txt"; then
+    echo "FAILED: names with a backslash in $apk:"
+    grep '\\' "$OUT/names.txt" | head -5
+    exit 1
+fi
+missing=0
+for need in AndroidManifest.xml classes.dex resources.arsc $(for abi in $ABIS; do echo "lib/$abi/libttsengine.so"; done); do
+    grep -qx "$need" "$OUT/names.txt" || { echo "FAILED: $need is not in $apk"; missing=1; }
+done
+for pair in $ASSETS; do
+    from=${pair%%:*}
+    to=${pair##*:}
+    for f in "$from"/*.ivx; do
+        grep -qx "assets/$to/$(basename "$f")" "$OUT/names.txt" || { echo "FAILED: assets/$to/$(basename "$f") is not in $apk"; missing=1; }
+    done
+done
+[ $missing = 0 ] || exit 1
+echo "names in the APK: $(wc -l <"$OUT/names.txt") files, all found by the names the app uses"
 "$BUILD_TOOLS/aapt2" dump badging "$apk" | grep -E "^package|^minSdkVersion|^sdkVersion|^targetSdkVersion|^native-code|^application-label:"
 echo "built $apk, $(wc -c <"$apk") bytes"

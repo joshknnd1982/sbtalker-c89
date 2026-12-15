@@ -22,6 +22,11 @@ say a lone "a" as the letter, like "day", not as "uh". SBTalker cuts its 255-cha
 pieces only at blanks, so never inside "3.14" (the Echo's cutting bug in B4). Word
 marks have no fixed limit in Infovox, Keynote and SBTalker (C9 is Echo's alone).
 
+Later on 2026-12-15 a friend's Samsung Galaxy A15 (Android 16) showed that Infovox
+never spoke on a phone at all: its language files had wrong names inside the APK (A6,
+fixed in Infovox 1.0.3). The other three engines were checked for the same fault and
+are clean.
+
 ## How the code is shared
 
 - Infovox 230 Reborn, Keynote Gold and SBTalker use the same Java files
@@ -80,6 +85,29 @@ line per request. It never holds the spoken words, a password, key or account na
 and never leaves the phone by itself: "Send the debug log", "Save the debug log to a
 file" and "Clear the debug log" are in the app. Where: `DebugLog.java`,
 `PhoneInfo.java`. Never: log spoken text, or turn the log off by default.
+
+**A6. Infovox was silent on every phone: its language files had wrong names in the APK.**
+Symptom: Infovox 230 Reborn 1.0.0 to 1.0.2 installed and could be chosen as the
+phone's voice, but never spoke, on any phone and any Android version (reported on a
+Samsung Galaxy A15 with Android 16 on 2026-12-15; likely also the Android 13 silence of
+section G). Every request ended with an error, so a screen reader that keeps a failed
+engine stayed silent. Cause: `build_apk.sh` let aapt2 pack the language files
+(`aapt2 link -A`). On Windows aapt2 names a file in a subfolder with a backslash:
+`assets/ivx22\amrules.ivx`. Android looks for `assets/ivx22/amrules.ivx`, finds
+nothing, and the engine has no language. Every test passed, because the desktop test
+and the ARM check read the language files from folders on Windows, which takes `\`
+for `/`. Python's `zipfile` hides it too: on Windows it turns `\` into `/` when it
+lists an APK; `jar tf` shows the names as they are stored. Fix (Infovox 1.0.3):
+`build_apk.sh` adds the files with `jar` (always `/`), then checks every name in the
+finished APK and stops the build if a name has a backslash or if any language file is
+not there by its exact name. The desktop test reads the files from the APK when `APK`
+is set (`android/test/run_desktop.sh`), by exact name, as Android does. The log names
+each language file loaded, or says which one could not be read and why. Check: build
+output "names in the APK: ... all found by the names the app uses"; the desktop test
+with `APK=build/android/<name>-<version>.apk` (against the 1.0.2 APK, every language
+fails with result -2: the phone's silence). Keynote, SBTalker and Echo pack no such
+files and were not hit. Never: pack files with aapt2's `-A` on Windows, or release
+without the desktop test reading from the APK.
 
 ## B. Missing languages and voices
 
@@ -215,8 +243,13 @@ Cause: Infovox, Keynote and SBTalker kept their settings in credential-protected
 storage and the service was not marked direct-boot aware. Fix:
 `android:directBootAware="true"` on the service, settings in device-protected storage
 (`createDeviceProtectedStorageContext`, old settings moved once with
-`moveSharedPreferencesFrom`, Android 7 and later only). Echo always did this. Check:
-the APK check looks for `directBootAware` in the manifest.
+`moveSharedPreferencesFrom`, Android 7 and later only). Echo always did this. Since
+Infovox 1.0.3 (and the next Keynote and SBTalker builds) the two activities that
+answer Android's speech settings, `CheckVoiceData` and `GetSampleText`, are
+direct-boot aware too; they read only the app's own files. The settings screen is not:
+nobody can open an app before the first unlock. Check: the APK check looks for
+`directBootAware` in the manifest (`aapt2 dump xmltree <apk> --file
+AndroidManifest.xml`: on the service and on those two activities).
 
 **D2. If the engine could not load, the settings screen and the voice check crashed.**
 Fix: the screen says the engine did not load; Android is told the voice cannot be
@@ -252,7 +285,9 @@ it, never commit it.
 processor; libraries laid out for 16 KB memory pages (`-Wl,-z,max-page-size=16384`);
 no text relocations; only Android's C, math and dl libraries; one exported name,
 `JNI_OnLoad`; no permissions; not debuggable; signature schemes 1, 2 and 3; the
-service marked direct-boot aware. Check: Echo's `test/apk_check.sh`; for the other
+service marked direct-boot aware; every name in the APK with `/` between folders and
+every packed file there by the exact name the app opens (A6; `build_apk.sh` checks
+this itself). Check: Echo's `test/apk_check.sh`; for the other
 three, the SDK tools named in each `android/README.md` (apksigner, zipalign, aapt2,
 llvm-readelf).
 
@@ -265,10 +300,15 @@ release under both names.
 **E4. Tests without a phone.** The owner has no Android phone, and the Android
 emulator cannot run on his PC without administrator rights and a restart. Before a
 release run: the desktop test of the real Java code against stand-ins for Android's
-classes (`android/test/run_desktop.sh`), the ARM check (`android/test/arm_check.sh`
-or Echo's `test/arm_check.sh`), the APK checks, and for Echo `sh build_all.sh`. The
-stand-ins must behave like the real Android classes. Say plainly that nothing ran on
-a phone.
+classes (`android/test/run_desktop.sh`, for an engine with files in the APK also with
+`APK=` the finished APK, A6), the ARM check (`android/test/arm_check.sh` or Echo's
+`test/arm_check.sh`), the APK checks, and for Echo `sh build_all.sh`. The stand-ins
+must behave like the real Android classes, and that includes Android's exact names: a
+test that reads from folders on Windows cannot see a name with `\` or the wrong case.
+Say plainly that nothing ran on a phone. On this PC the desktop test and the ARM check
+need Zig as the C compiler (`CC` a wrapper for `zig cc -target x86_64-windows-gnu`)
+and `DESKTOP_LIB_PATH` set to the driver built with Zig (Infovox:
+`build/desktop-zig/libdrv.a`); there is no gcc or mingw32-make.
 
 **E5. Echo's `.gitattributes`.** In the Windows engine a later `* text=auto` line
 overrode the binary lines, so Git could change the Textalker files. In
@@ -279,7 +319,7 @@ after it. Keep that order.
 installed app only when its `VERSION_CODE` (in `android/app.conf`) is higher, and
 testers know an update by its version. Raise `VERSION` and `VERSION_CODE` together
 for every release. 1.0.2 of Echo and Infovox, and 1.1.2 of Keynote and SBTalker, have
-version codes 4, 3, 4 and 3.
+version codes 4, 3, 4 and 3; Infovox 1.0.3 has 4.
 
 **E7. The shared native files.** `android/jni/tts_jni.c` and `android/test/arm_check.c`
 serve Infovox, Keynote and SBTalker (`-DENGINE_IVX`, `-DENGINE_KG`, `-DENGINE_SBT`).
@@ -302,8 +342,10 @@ TTS Tester moved to its own repository, `joshknnd1982/tts-tester-android`, on
 
 ## G. Still open
 
-The cause of the friend's silence on Android 13 is not known. The next step is his
-debug log from the new versions: "Send the debug log" in the engine's app. If a phone
+The cause of the friend's silence on Android 13 is not known for certain. If his
+voice was Infovox, A6 explains it: Infovox 1.0.0 to 1.0.2 spoke on no phone. If it
+was another engine, or Infovox 1.0.3 or later is silent too, the next step is his
+debug log: "Send the debug log" in the engine's app. If a phone
 is silent and the user cannot reach the settings, a sighted helper sets Settings,
 Accessibility, Text-to-speech output, Preferred engine back to Google's engine, or
 uninstalls the engine's app.

@@ -11,6 +11,10 @@
 # ANDROID_JAR: optional; an android.jar (from the Android SDK, or the android-all jar
 #   of the Robolectric project). With it, the whole app is also compiled against the
 #   real Android classes, which checks every call of Android's interface.
+# APK: optional; a built APK (build/android/<name>-<version>.apk). With it, the app's
+#   files (Infovox's language files) are read from the APK by their exact names, as a
+#   phone reads them, not from the folders of this computer. Run it before a release:
+#   Windows ignores "\" against "/" and the case of names, a phone does not.
 # The same file is in both engines' repositories; edit it in infovox-230-reborn.
 set -e
 cd "$(dirname "$0")/../.."
@@ -53,4 +57,9 @@ if [ -n "$ANDROID_JAR" ]; then
     echo "  compiled"
 fi
 
-"$JAVA_HOME/bin/java" -Dfile.encoding=UTF-8 -Djava.library.path="$OUT" -cp "$OUT/classes" DesktopTest $DESKTOP_ASSETS
+files=$DESKTOP_ASSETS
+if [ -n "$APK" ]; then
+    [ -f "$APK" ] || { echo "no APK at $APK"; exit 1; }
+    files="apk=$APK"
+fi
+"$JAVA_HOME/bin/java" -Dfile.encoding=UTF-8 -Djava.library.path="$OUT" -cp "$OUT/classes" DesktopTest $files
