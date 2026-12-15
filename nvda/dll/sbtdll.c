@@ -24,7 +24,7 @@
 #define SBD_API
 #endif
 
-#define SBD_VERSION 0x0100
+#define SBD_VERSION 0x0101
 
 #define SBD_TRIM_LEADING  0x01  /* drop silence before the first sound */
 #define SBD_TRIM_TRAILING 0x02  /* drop silence after the last sound */
@@ -115,6 +115,15 @@ SBD_API void sbd_abort(void *hv)
     if (!h) return;
     h->abort = 1;
     sbt_abort(h->e, 1);
+}
+
+/* Extension (version 0x0101): speech tempo in percent, 25..600, for the
+ * speech that follows; 100 (the default) is the engine's own timing.  See
+ * sbt_set_tempo.  The NVDA driver does not use it; the Android driver does. */
+SBD_API void sbd_set_tempo(void *hv, int percent)
+{
+    SBD *h = (SBD *)hv;
+    if (h) sbt_set_tempo(h->e, percent);
 }
 
 /* Exception dictionary (word -> phoneme string); returns 0 or -1. */

@@ -1,0 +1,22 @@
+# build results
+build/
+*.o
+*.a
+/sbtalk
+/sbtalk.exe
+/test/api_test
+/test/api_test.exe
+/test/api_test.lib
+/test/oracle/sbemu
+/test/oracle/sbemu.exe
+/test/out/
+/nvda/test/build/
+/driver/sbtdrv_test
+/driver/sbtdrv_test.exe
+/driver/sbtdrv_test.lib
+*.apk
+*.idsig
+*.pdb
+# never commit a signing key
+*.keystore
+*.jks

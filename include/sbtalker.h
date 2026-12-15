@@ -113,6 +113,16 @@ void sbt_abort(sbt_engine *e, int on);
 const char *sbt_char_name(int c);
 
 /*
+ * sbt_set_tempo (extension) makes speech faster or slower than the ten speed
+ * steps allow, in the engine's own way: whole pitch periods are left out
+ * (percent above 100) or played twice (below 100), so the pitch stays.  It
+ * acts on top of the speed step and the embedded speed commands.  100, the
+ * value of a new engine, is the original timing and gives exactly the
+ * original output.  Values are held to 25..600.
+ */
+void sbt_set_tempo(sbt_engine *e, int percent);
+
+/*
  * Exception dictionary (API functions 3, 5 and 4).  Words are matched case
  * insensitively; only words of up to 32 characters are looked up.  Adding an
  * existing word replaces its pronunciation.  sbt_dict_add returns 0, or -1 if

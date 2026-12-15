@@ -49,6 +49,8 @@ typedef struct {
     sbt_charpos_fn prog;
     void *puser;
     const volatile int *abortp;
+    /* tempo extension (not part of the original): percent, 0 or 100 = off */
+    int tempo, tacc, trep, in_rep;
     /* output */
     sbt_sample_fn emit;
     void *user;
@@ -61,6 +63,36 @@ static void out(Synth *s, u8 v)
     if (s->abortp && *s->abortp) { s->fault = 3; return; }
     s->count++;
     if (s->emit) s->emit(s->user, v);
+}
+
+/* Tempo extension (sbt_set_tempo; not part of the original).  Called once
+ * for every period a segment loop is about to play.  Above 100 percent it
+ * returns 1 for a share of 1 - 100/tempo of the periods, which the caller
+ * then leaves out; below 100 it raises 'periods', so the caller plays the
+ * period again.  Only a period of the original timeline earns repeats, and
+ * a repeat (in_rep) does not run the engine's own timing clock in period():
+ * otherwise the engine's slow steps would repeat the repeats without end.
+ * Whole periods keep their length, so the pitch stays.  At 100 (or 0) it
+ * does nothing and the output is the original's.  The segment loops set
+ * trep to 0 when they start. */
+static int tempo_skip(Synth *s)
+{
+    int t = s->tempo;
+    s->in_rep = 0;
+    if (t == 0 || t == 100) return 0;
+    if (t > 100) {
+        s->tacc += t - 100;
+        if (s->tacc >= t) { s->tacc -= t; return 1; }
+        return 0;
+    }
+    if (s->trep) { s->trep--; s->in_rep = 1; return 0; }  /* earns none */
+    s->tacc += 100 - t;
+    while (s->tacc >= t && s->periods < 0xff00) {
+        s->tacc -= t;
+        s->periods++;
+        s->trep++;
+    }
+    return 0;
 }
 
 /* 0x523 */
@@ -100,7 +132,9 @@ static s16 idiv8(Synth *s, s16 num, u8 den)
 static int period(Synth *s)
 {
     u16 cx, i;
-    if ((s->from_silence & 1) || !(s->unvoiced & 1) || s->periods > 1) {
+    /* in_rep and trep belong to the tempo extension and are 0 without it */
+    if (!s->in_rep && ((s->from_silence & 1) || !(s->unvoiced & 1)
+                       || (u16)(s->periods - s->trep) > 1)) {
         s->clock = (s16)(s->clock - 16);
         if (s->clock <= 0) {
             u16 idx;
@@ -194,6 +228,7 @@ static int period(Synth *s)
 /* 0x767: voiced segment */
 static void voiced(Synth *s)
 {
+    s->trep = 0;
     for (;;) {
         s8 al = (s8)(s->stress_tgt - s->stress_cur);
         int sum;
@@ -203,6 +238,10 @@ static void voiced(Synth *s)
         }
         sum = (int)s->stress_cur + (int)al;
         s->stress_cur = (s8)(s->stress_cur + al);
+        if (tempo_skip(s)) {            /* extension: the pitch glide goes on */
+            if (--s->periods == 0) return;
+            continue;
+        }
         if (sum > 0) {
             u16 k, n;
             s->per_len = (u8)s->stress_cur;
@@ -226,9 +265,14 @@ static void unvoiced(Synth *s)
 {
     s->tmp = (u8)(s->seg_len >> 3);
     s->per_len = (u8)(s->seg_len + s->tmp);
+    s->trep = 0;
     for (;;) {
         s->per_len = (u8)(s->per_len - s->tmp);
         if (s->per_len < s->tmp) s->per_len = s->tmp;
+        if (tempo_skip(s)) {            /* extension */
+            if (--s->periods == 0) return;
+            continue;
+        }
         if (period(s)) return;
         if (--s->periods == 0) return;
     }
@@ -242,7 +286,12 @@ static void silence(Synth *s)
     s->per_len = 0x60;
     s->no_join = 0;
     s->unvoiced = 1;
+    s->trep = 0;
     for (;;) {
+        if (tempo_skip(s)) {            /* extension */
+            if (--s->periods == 0) return;
+            continue;
+        }
         if (period(s)) return;
         if (--s->periods == 0) return;
     }
@@ -476,8 +525,9 @@ static int synth_body(sbt_engine *e, Synth *s, const unsigned char *pbuf, int to
         sbt_charpos_fn prog = s->prog;
         void *pu = s->puser;
         const volatile int *ap = s->abortp;
+        int tempo = s->tempo;
         memset(s, 0, sizeof *s);
-        s->prog = prog; s->puser = pu; s->abortp = ap;
+        s->prog = prog; s->puser = pu; s->abortp = ap; s->tempo = tempo;
     }
     /* the only synthesizer variable that survives between calls */
     s->from_silence = e->syn_from_silence;
@@ -601,6 +651,7 @@ int sbt_synth_pstr(sbt_engine *e, const unsigned char *pbuf, int tone, int pitch
     st.prog = prog;
     st.puser = puser;
     st.abortp = &e->abort_flag;
+    st.tempo = e->tempo;
     r = synth_body(e, &st, pbuf, tone, pitch, speed, volume, emit, user, nsamples);
     e->syn_from_silence = st.from_silence;
     return r;

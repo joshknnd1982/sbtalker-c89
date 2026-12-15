@@ -13,6 +13,33 @@ For the same inputs and the same sequence of calls, the library produces
 **exactly** the phoneme strings and the 8-bit sample stream the original
 resident driver produced. See [Verification](#verification).
 
+## Download
+
+Ready-made files for NVDA and Android are on the
+[page of the newest release](https://github.com/joshknnd1982/sbtalker-c89/releases/latest). Direct links to its files:
+
+- [Android app (APK)](https://github.com/joshknnd1982/sbtalker-c89/releases/latest/download/sbtalker.apk):
+  a voice for the whole phone (TalkBack and every app that speaks), Android 5.0 and
+  later, 64-bit and 32-bit ARM phones. It has not been tried on a phone yet; please say
+  what happens in an [issue](https://github.com/joshknnd1982/sbtalker-c89/issues).
+  See [android/README.md](android/README.md).
+- [NVDA add-on](https://github.com/joshknnd1982/sbtalker-c89/releases/latest/download/sbtalker.nvda-addon),
+  for 32-bit and 64-bit NVDA, 2023.1 and later. Open the file while NVDA runs.
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+Every version: [all releases](https://github.com/joshknnd1982/sbtalker-c89/releases).
+
+More speech engines by the same maker:
+
+- [Keynote Gold](https://github.com/joshknnd1982/keynote-gold-c89/releases/latest):
+  Keynote GOLD Multimedia, 6 languages, for Windows, NVDA and Android.
+- [Infovox 230 Reborn](https://github.com/joshknnd1982/infovox-230-reborn/releases/latest):
+  the Infovox 230 synthesizer, 12 languages, for Windows, NVDA and Android.
+- [Echo GPPC for Windows](https://github.com/joshknnd1982/echogppc-sapi5/releases/latest):
+  the Echo speech synthesizer of the Apple II as a SAPI 5 voice.
+- [Echo GPPC for Android](https://github.com/joshknnd1982/echogppc-android/releases/latest):
+  the Echo as an Android voice, and TTS Tester, an app to try any Android voice.
+
 ```
 make                     # libsbtalker.a and the sbtalk example
 ./sbtalk -o hello.wav "Hello, I am Doctor Sbaitso. I am here to help you."
@@ -44,6 +71,7 @@ sbt_destroy(e);
 | `sbt_speak` | 7 | translate and speak a text |
 | `sbt_synthesize` | 8 | speak a phoneme string |
 | `sbt_speak_ex`, `sbt_abort`, `sbt_char_name` | — | extensions: text-position progress for indexing, abort from another thread, the engine's letter names. They never change the output. |
+| `sbt_set_tempo` | — | extension: faster or slower speech (25 to 600 percent) with the pitch kept. At 100, the default, the output is the original's. |
 
 Output samples are unsigned 8-bit mono (0x80 = silence): exactly the bytes the
 original engine passed to its output driver. The engine has no notion of time;
@@ -75,6 +103,10 @@ Things to know:
   with an MS Pascal run-time error ("String Too Long", e.g. a 255-digit number
   whose words overflow the buffers), the library returns `SBT_ERR_LOCKUP`
   instead. Samples produced before that point are still identical.
+* **Tempo.** The ten speed steps span only 0.64 to 1.42 times the normal speed.
+  `sbt_set_tempo` goes further the way the engine itself changes speed: it leaves
+  out whole pitch periods (above 100) or plays them twice (below 100), so the pitch
+  stays. 200 is twice as fast, 600 almost six times. See [AUDIT.md](AUDIT.md).
 * **Requirements.** 8-bit `char`, 16-bit `short`, two's-complement arithmetic
   (checked at compile time). The code is strict C89: no object exceeds
   32767 bytes, it is free of 16-bit `int` overflow, and it is endian
@@ -86,6 +118,18 @@ Things to know:
 and 64-bit NVDA. It supports indexing and say all, uses NVDA's `nvwave`
 output, and exposes rate, pitch, volume, engine volume and treble. See
 [nvda/README.md](nvda/README.md); `nvda\build_addon.bat` builds it with MinGW-w64.
+
+## Android app
+
+`android/` builds an Android text-to-speech engine: one APK for 64-bit and 32-bit
+ARM phones, Android 5.0 and later, usable by TalkBack and every app that speaks.
+Speech starts as soon as the engine makes its first samples and stops at once;
+Android's speech rate uses the tempo extension, up to six times the normal speed. The
+app reaches the engine through `driver/sbtdrv.c`, which also prepares text for a screen
+reader: lone letters by their names, engine commands read as text unless allowed,
+accented and other characters turned into ones the engine can read. See
+[android/README.md](android/README.md), and [AUDIT.md](AUDIT.md) for the audit of the
+engine made before the port.
 
 ## Layout
 
@@ -100,6 +144,8 @@ src/sbt_trans_data.c      embedded translator tables
 src/sbt_synth_data.c      embedded synthesizer tables and waveforms
 examples/sbtalk.c         command line tool (WAV/raw/phonemes)
 nvda/                     NVDA add-on (driver, DLL interface, build scripts, tests)
+driver/                   streaming driver of the Android app, and its test
+android/                  Android app (see android/README.md)
 test/                     verification against the original (below)
 ```
 
@@ -125,6 +171,11 @@ PASS  synth_fuzz  (4500 results identical) random/malformed phoneme strings and 
 PASS  text_fuzz  (3028 results identical)  numbers, dates, money, ordinals, fractions,
                                            punctuation, voice commands, edge cases
 ```
+
+Without the original program, `make selfcheck` runs the same command files and
+compares the results with SHA-256 sums recorded in `test/expected.sha256` (made by
+the library of 1.0.0). It shows that a change, such as the tempo extension, leaves
+the original output alone. `make driver-test` tests the Android driver (43 checks).
 
 Phoneme strings are compared verbatim. Audio is compared by sample count and a
 32-bit FNV-1a hash of every sample; full byte-for-byte comparisons of WAV

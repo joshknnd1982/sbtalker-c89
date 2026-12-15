@@ -31,11 +31,24 @@ test/oracle/sbemu: test/oracle/cpu.c test/oracle/dos.c test/oracle/cpu.h
 check: test/api_test test/oracle/sbemu
 	sh test/run_checks.sh "$(ORIG)"
 
+# the same command files without the original: results as recorded in test/expected.sha256
+selfcheck: test/api_test
+	sh test/selfcheck.sh
+
+# ---- the driver of the Android app (driver/sbtdrv.h) -------------------
+DRV_SRC = $(SRC) nvda/dll/sbtdll.c driver/sbtdrv.c
+
+driver/sbtdrv_test: driver/sbtdrv_test.c driver/sbtdrv.h $(DRV_SRC) src/sbt_internal.h include/sbtalker.h
+	$(CC) $(WARN) $(CFLAGS) -Iinclude -Isrc -Idriver -o $@ driver/sbtdrv_test.c $(DRV_SRC) -lm
+
+driver-test: driver/sbtdrv_test
+	./driver/sbtdrv_test
+
 nvda-test: sbtalk
 	sh nvda/test/run.sh
 
 clean:
-	rm -f $(OBJ) libsbtalker.a sbtalk test/api_test test/oracle/sbemu
+	rm -f $(OBJ) libsbtalker.a sbtalk test/api_test test/oracle/sbemu driver/sbtdrv_test
 	rm -rf test/out nvda/test/build
 
-.PHONY: all check clean nvda-test
+.PHONY: all check selfcheck driver-test clean nvda-test

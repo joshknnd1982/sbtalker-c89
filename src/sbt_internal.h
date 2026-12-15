@@ -67,6 +67,7 @@ struct sbt_engine {
     unsigned short cur_tag;
     int tag_insert_before;
     volatile int abort_flag;
+    int tempo;                       /* sbt_set_tempo; 0 means 100 */
 };
 
 int sbt_ps_less(const unsigned char *a, const unsigned char *b);

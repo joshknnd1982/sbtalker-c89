@@ -239,6 +239,13 @@ void sbt_abort(sbt_engine *e, int on)
     e->abort_flag = on;
 }
 
+void sbt_set_tempo(sbt_engine *e, int percent)
+{
+    if (percent < 25) percent = 25;
+    if (percent > 600) percent = 600;
+    e->tempo = percent;
+}
+
 /* The engine's own name for a letter or digit as a phoneme string
  * (DGROUP:00AA + c*6 for letters, DGROUP:0308 + d*10 for digits). */
 const char *sbt_char_name(int c)
