@@ -56,7 +56,7 @@ release goes next to the NVDA add-on there.
       (manifest, signature, alignment, 16 KB pages), latency on the PC.
 - [x] 7. Docs: README Download section, `android/README.md`, `CHANGELOG.md`,
       `DECISIONS.md`, `AUDIT.md`, test steps for friends, `NEXT_PROMPT.md`.
-- [ ] 8. Commit, push, tag `v1.1.0`, full release with the APK (versioned and
+- [x] 8. Commit, push, tag `v1.1.0`, full release with the APK (versioned and
       version-free names), the NVDA add-on of 1.0.0 under both names, and
       `SHA256SUMS.txt`. Check the release.
 
@@ -82,7 +82,8 @@ was and was not run.
 
 ## Result (2026-12-14)
 
-Steps 1 to 7 are done; step 8 is the release of version 1.1.0. What was run:
+All eight steps are done. Version 1.1.0 is a full release:
+https://github.com/joshknnd1982/sbtalker-c89/releases/tag/v1.1.0 . What was run:
 
 - `make selfcheck` (run by hand: there is no `make` on this PC): all 12,558 results of
   the seven command files are the same as the untouched library's. The comparison
