@@ -47,11 +47,14 @@ stdenv.mkDerivation {
     for f in say voice-setup; do
       substitute linux/$f.sh $out/bin/sbtalker-$f \
         --subst-var-by shell ${stdenv.shell} --subst-var out \
-        --subst-var-by coreutils ${coreutils} --subst-var-by pipewire ${pipewire} \
+        --subst-var-by coreutils ${coreutils} \
         --subst-var-by module sbtalker --subst-var-by command sbtalker \
         --subst-var-by title "SmoothTalker"
       chmod 755 $out/bin/sbtalker-$f
     done
+    mkdir -p $out/share/applications
+    substitute linux/voice-setup.desktop $out/share/applications/sbtalker-voice-setup.desktop \
+      --subst-var-by command sbtalker --subst-var-by title "SmoothTalker"
     runHook postInstall
   '';
 

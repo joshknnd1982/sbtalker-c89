@@ -213,6 +213,8 @@ SmoothTalker speaks on [Sona Linux](https://www.sonalinux.com) and NixOS (64-bit
    sbtalker-voice-setup
    ```
 
+   Instead of the last command you can use the new menu entry, "Set up the SmoothTalker voice".
+
 3. Choose the voice in Sona Manager, Speech, or try it: `spd-say -o sbtalker hello`
 
 `sbtalker-voice-setup --remove` takes the voice out again.
