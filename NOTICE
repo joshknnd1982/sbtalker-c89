@@ -1,0 +1,10 @@
+The code in this repository is by Josh Kennedy and is under the MIT License, in the
+file LICENSE.
+
+That license does not cover what comes from others:
+
+- The tables and the waveforms. They come from SBTALKER.EXE, (c) 1983-1990 First
+  Byte, and remain subject to the original copyright.
+- Texts by other people among the test texts. They stay under their own terms.
+
+Programs and libraries built from this repository hold both the code and that data.
