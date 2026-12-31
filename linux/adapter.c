@@ -11,6 +11,7 @@ const int sdm_charset = SDM_UTF8;
 const int sdm_max_chunk = 1000;
 const int sdm_gap_ms = 120;
 const int sdm_cut_at_marks = 0;
+const char *const sdm_names = "";
 static void *h;
 
 const SdmVoice *sdm_voices(int *n)
