@@ -235,3 +235,7 @@ To build it yourself instead, in this folder: `nix-build -E 'with import <nixpkg
 
 The embedded tables and waveforms were extracted from `SBTALKER.EXE`
 (© 1983–1990 First Byte) and remain subject to the original copyright.
+
+## License
+
+The code is free software under the [MIT License](LICENSE). The voice data built into it comes from the original program and is not covered by that license; [NOTICE](NOTICE) says more.
