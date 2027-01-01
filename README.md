@@ -204,12 +204,12 @@ in `test/scripts` generated the fuzz files.
 
 SmoothTalker speaks on [Sona Linux](https://www.sonalinux.com) and NixOS (64-bit PCs) through Speech Dispatcher, so Linda, Orca and Fenrir can use it.
 
-1. From the release named "Sona Linux and NixOS" on the [releases page](https://github.com/joshknnd1982/sbtalker-c89/releases), download `sbtalker-speechd-1.0.0-x86_64-linux.nix-closure.xz` and `sbtalker-speechd-1.0.0-x86_64-linux.store-path.txt`.
+1. From the release named "Sona Linux and NixOS" on the [releases page](https://github.com/joshknnd1982/sbtalker-c89/releases), download `sbtalker-speechd-1.0.1-x86_64-linux.nix-closure.xz` and `sbtalker-speechd-1.0.1-x86_64-linux.store-path.txt`.
 2. In a terminal, in the folder with both files:
 
    ```sh
-   xz -dc sbtalker-speechd-1.0.0-x86_64-linux.nix-closure.xz | sudo nix-store --import
-   nix profile add $(cat sbtalker-speechd-1.0.0-x86_64-linux.store-path.txt)
+   xz -dc sbtalker-speechd-1.0.1-x86_64-linux.nix-closure.xz | sudo nix-store --import
+   nix profile add $(cat sbtalker-speechd-1.0.1-x86_64-linux.store-path.txt)
    sbtalker-voice-setup
    ```
 
